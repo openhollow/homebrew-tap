@@ -1,6 +1,6 @@
 cask "glyphio" do
-  version "1.3.0"
-  sha256 "5ad184001dabf2b9a89f4833655fadd8b7da0cc6b45861b1de270ac3946949ad"
+  version "1.3.1"
+  sha256 "5e94b44413d8761b96a9605860951bf3a9bafe70331e96fc40e9d3b6c1ffdeaa"
 
   url "https://github.com/openhollow/glyphio/releases/download/v#{version}/Glyphio_#{version}_universal.dmg"
   name "Glyphio"
