@@ -1,0 +1,69 @@
+name: Update
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-${{ github.ref }}
+
+jobs:
+  cask:
+    name: Update and test the cask
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Point the cask at the latest release
+        id: update
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/openhollow/glyphio/releases/latest --jq .tag_name)
+          version=${tag#v}
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "unexpected tag: $tag"; exit 1; }
+          if grep -q "version \"$version\"" Casks/glyphio.rb; then
+            echo "The cask is already at $version."
+            exit 0
+          fi
+          curl -fsSL -o /tmp/glyphio.dmg \
+            "https://github.com/openhollow/glyphio/releases/download/$tag/Glyphio_${version}_universal.dmg"
+          sha=$(shasum -a 256 /tmp/glyphio.dmg | cut -d' ' -f1)
+          sed -i '' -E \
+            -e "s/^  version \".*\"/  version \"$version\"/" \
+            -e "s/^  sha256 \".*\"/  sha256 \"$sha\"/" Casks/glyphio.rb
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install and remove it
+        if: github.event_name == 'push' || github.event_name == 'pull_request' || steps.update.outputs.version
+        run: |
+          set -euo pipefail
+          tap="$(brew --repository)/Library/Taps/openhollow/homebrew-tap"
+          mkdir -p "$(dirname "$tap")"
+          cp -R "$GITHUB_WORKSPACE" "$tap"
+          brew style openhollow/tap
+          brew install --cask openhollow/tap/glyphio
+          want=$(sed -nE 's/^  version "(.*)"/\1/p' Casks/glyphio.rb)
+          got=$(defaults read /Applications/Glyphio.app/Contents/Info CFBundleShortVersionString)
+          [ "$want" = "$got" ] || { echo "installed $got, expected $want"; exit 1; }
+          codesign --verify --deep --strict /Applications/Glyphio.app
+          brew uninstall --cask glyphio
+          [ ! -e /Applications/Glyphio.app ] || { echo "Glyphio.app is still there"; exit 1; }
+
+      - name: Commit the new version
+        if: steps.update.outputs.version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Glyphio ${{ steps.update.outputs.version }}"
+          git push
