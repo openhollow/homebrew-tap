@@ -17,7 +17,7 @@ concurrency:
 jobs:
   cask:
     name: Update and test the cask
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     env:
       GH_TOKEN: ${{ github.token }}
       HOMEBREW_NO_AUTO_UPDATE: 1
