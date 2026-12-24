@@ -51,7 +51,7 @@ jobs:
           tap="$(brew --repository)/Library/Taps/openhollow/homebrew-tap"
           mkdir -p "$(dirname "$tap")"
           cp -R "$GITHUB_WORKSPACE" "$tap"
-          brew style openhollow/tap
+          brew style "$tap/Casks/glyphio.rb"
           brew install --cask openhollow/tap/glyphio
           want=$(sed -nE 's/^  version "(.*)"/\1/p' Casks/glyphio.rb)
           got=$(defaults read /Applications/Glyphio.app/Contents/Info CFBundleShortVersionString)
